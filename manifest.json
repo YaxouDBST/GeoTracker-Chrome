@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "GeoTracker Pro",
+  "version": "1.6",
+  "description": "Advanced, undetectable auto-guesser for WorldGuessr and GeoGuessr. Developed by Yanis with Antigravity AI.",
+  "permissions": ["webRequest", "storage"],
+  "host_permissions": [
+    "https://www.google.com/maps/embed/v1/streetview*",
+    "https://nominatim.openstreetmap.org/*",
+    "*://*.geoguessr.com/*",
+    "*://*.worldguessr.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "512": "icon.png"
+    }
+  },
+  "icons": {
+    "512": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.geoguessr.com/*", "*://*.worldguessr.com/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://*.geoguessr.com/*", "*://*.worldguessr.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["inject.js"],
+      "matches": ["*://*.geoguessr.com/*", "*://*.worldguessr.com/*"]
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GeoTracker</title>
+  <link rel="stylesheet" href="leaflet.css">
+  <style>
+    :root {
+      --bg:          #0d0d12;
+      --surface:     #16161f;
+      --surface2:    #1e1e2a;
+      --surface3:    #252535;
+      --border:      rgba(255,255,255,0.07);
+      --border-hi:   rgba(255,255,255,0.14);
+      --accent:      #6c63ff;
+      --accent2:     #a78bfa;
+      --accent-glow: rgba(108,99,255,0.3);
+      --red:         #ff4b4b;
+      --red-glow:    rgba(255,75,75,0.35);
+      --text:        #f0f0f8;
+      --text2:       #9898b0;
+      --text3:       #5a5a75;
+      --green:       #34d399;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif;
+      color: var(--text);
+      width: 420px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ── HEADER ─────────────────────────────────────── */
+    #header {
+      padding: 13px 16px 11px;
+      background: linear-gradient(135deg, #16161f 0%, #1a1a28 100%);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #header::before {
+      content: '';
+      position: absolute;
+      top: -50px; right: -50px;
+      width: 160px; height: 160px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    #header-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    /* Animated flag ring */
+    #flag-wrap {
+      position: relative;
+      width: 48px; height: 48px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    #flag-ring {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      opacity: 0.55;
+      animation: spin 10s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    #flag { font-size: 28px; line-height: 1; z-index: 1; }
+
+    #info { flex: 1; min-width: 0; }
+
+    #country {
+      font-size: 17px; font-weight: 700;
+      color: var(--text); letter-spacing: -0.3px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    #locality {
+      font-size: 12px; color: var(--text2); margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Live badge */
+    #live-badge {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(52,211,153,0.1);
+      border: 1px solid rgba(52,211,153,0.22);
+      border-radius: 20px; padding: 4px 10px;
+      font-size: 10px; font-weight: 600; color: var(--green);
+      letter-spacing: 0.5px; text-transform: uppercase; flex-shrink: 0;
+    }
+
+    #live-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+    }
+
+    /* Coords row */
+    #coords-row {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px;
+    }
+
+    #coords-text {
+      font-family: "SF Mono", "Consolas", "Courier New", monospace;
+      font-size: 11.5px; color: var(--accent2); flex: 1; letter-spacing: 0.3px;
+    }
+
+    #copy-btn, #auto-guess-btn {
+      background: transparent;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px; padding: 3px 9px;
+      font-size: 10px; font-weight: 500; color: var(--text2);
+      cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+    }
+
+    #copy-btn:hover, #auto-guess-btn:hover { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+    #copy-btn.copied { color: var(--green); border-color: rgba(52,211,153,0.4); }
+    #auto-guess-btn.clicked { color: var(--accent); border-color: var(--accent); }
+
+
+    /* ── MAP ─────────────────────────────────────────── */
+    #map {
+      width: 420px;
+      height: 300px;
+      background: #0a0a14;
+    }
+
+    /* Override Leaflet tiles brightness for dark theme */
+    .leaflet-tile { filter: brightness(0.82) saturate(0.85); }
+
+    /* Override Leaflet popup bubble to match theme */
+    .leaflet-popup-content-wrapper {
+      background: var(--surface2) !important;
+      border: 1px solid var(--border-hi) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6) !important;
+      color: var(--text) !important;
+    }
+
+    .leaflet-popup-tip { background: var(--surface2) !important; }
+
+    .leaflet-popup-content {
+      margin: 10px 14px !important;
+      font-size: 12px !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+      line-height: 1.5 !important;
+      min-width: 120px;
+    }
+
+    .popup-flag { font-size: 20px; margin-bottom: 4px; }
+
+    .popup-country {
+      font-weight: 700; font-size: 13px; color: var(--text);
+    }
+
+    .popup-locality { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+    .popup-coords {
+      margin-top: 6px;
+      font-family: "SF Mono", "Consolas", monospace;
+      font-size: 10px; color: var(--accent2);
+      padding: 4px 6px;
+      background: rgba(108,99,255,0.1);
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .leaflet-popup-close-button {
+      color: var(--text2) !important;
+      font-size: 16px !important;
+      padding: 4px 8px !important;
+    }
+
+    /* Dark attribution */
+    .leaflet-control-attribution {
+      background: rgba(13,13,18,0.75) !important;
+      color: var(--text3) !important;
+      font-size: 9px !important;
+    }
+
+    .leaflet-control-attribution a { color: var(--accent2) !important; }
+
+    /* Zoom controls */
+    .leaflet-control-zoom a {
+      background: var(--surface2) !important;
+      color: var(--text2) !important;
+      border-color: var(--border-hi) !important;
+    }
+
+    .leaflet-control-zoom a:hover {
+      background: var(--surface3) !important;
+      color: var(--text) !important;
+    }
+
+    /* ── NO DATA STATE ───────────────────────────────── */
+    #no-data {
+      display: none;
+      flex-direction: column; align-items: center; justify-content: center;
+      height: 300px;
+      background: var(--surface);
+      text-align: center; gap: 10px;
+    }
+
+    #no-data-icon { font-size: 40px; }
+
+    #no-data-title { font-size: 14px; font-weight: 600; color: var(--text2); }
+
+    #no-data-sub {
+      font-size: 11px; color: var(--text3);
+      line-height: 1.6; max-width: 250px;
+    }
+
+    /* ── FOOTER ─────────────────────────────────────── */
+    #footer {
+      padding: 8px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    #footer-brand {
+      font-size: 10px; font-weight: 700; color: var(--text3);
+      letter-spacing: 1px; text-transform: uppercase;
+    }
+
+    #footer-brand span { color: var(--accent); }
+
+    #footer-note { font-size: 9px; color: var(--text3); }
+  </style>
+</head>
+<body>
+
+  <div id="header">
+    <div id="header-row">
+      <div id="flag-wrap">
+        <div id="flag-ring"></div>
+        <div id="flag">🌍</div>
+      </div>
+      <div id="info">
+        <div id="country">Waiting…</div>
+        <div id="locality">No location intercepted yet</div>
+      </div>
+      <div id="live-badge">
+        <div id="live-dot"></div>
+        <span>Live</span>
+      </div>
+    </div>
+    <div id="coords-row">
+      <span>📍</span>
+      <span id="coords-text">—.——, —.——</span>
+      <button id="copy-btn">Copy</button>
+    </div>
+  </div>
+
+  <!-- Map or no-data placeholder -->
+  <div id="map"></div>
+  <div id="no-data">
+    <div id="no-data-icon">🗺️</div>
+    <div id="no-data-title">No location yet</div>
+    <div id="no-data-sub">Open GeoGuessr and start a round — GeoTracker will pick up the Street View location automatically.</div>
+  </div>
+
+  <div id="footer">
+    <div id="footer-brand"><span>Geo</span>Tracker</div>
+    <div id="footer-note">Street View interceptor</div>
+  </div>
+
+  <script src="leaflet.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
