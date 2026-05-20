@@ -36,7 +36,7 @@
   const placeGuess = () => {
     if (latestLat === null || latestLng === null) return;
     
-    // Add randomness to prevent 5000 score and bans (offset by ~1km to ~5km)
+    // Add randomness to prevent perfect 5000 score and bans (offset by ~1km to ~5km)
     const signLat = Math.random() > 0.5 ? 1 : -1;
     const signLng = Math.random() > 0.5 ? 1 : -1;
     const offsetLat = latestLat + signLat * (0.01 + Math.random() * 0.04);
